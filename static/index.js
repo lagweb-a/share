@@ -10,6 +10,7 @@ let searchHistory = [];
 
 // Firebase認証状態のUI更新関数
 const memberGreetingEl = document.querySelector('[data-user-greeting]');
+const userRoleBadgeEl = document.querySelector('[data-user-role]');
 function showMember(on) {
   document.querySelectorAll('[data-member]').forEach((el) => {
     el.hidden = !on;
@@ -29,11 +30,23 @@ function updateGreeting(user) {
   memberGreetingEl.textContent = `${name}さんのマイページ`;
 }
 
+function updateRoleBadge(role) {
+  if (!userRoleBadgeEl) return;
+  if (role === 'operation') {
+    userRoleBadgeEl.textContent = '運営';
+    userRoleBadgeEl.hidden = false;
+  } else {
+    userRoleBadgeEl.textContent = '';
+    userRoleBadgeEl.hidden = true;
+  }
+}
+
 // 初期認証状態のチェックとUI更新
 if (window.firebaseAuthState) {
-  const { user } = window.firebaseAuthState;
+  const { user, role } = window.firebaseAuthState;
   showMember(!!user);
   updateGreeting(user);
+  updateRoleBadge(role);
 }
 
 // Flask の /api/spots からJSONを取得
@@ -894,9 +907,11 @@ window.addEventListener('firebase-auth-state', async (event)=>{
   memberAuth.user = detail.user || null;
   memberAuth.idToken = detail.idToken || null;
   memberAuth.isLoggedIn = Boolean(memberAuth.user && memberAuth.idToken);
+  const role = detail.role || null;
   // UI更新
   showMember(memberAuth.isLoggedIn);
   updateGreeting(memberAuth.user);
+  updateRoleBadge(role);
   commentsCache.clear();
   if (memberAuth.isLoggedIn){
     await loadFavorites();

@@ -158,11 +158,14 @@ def public_api():
 def member_only():
     user = current_user()
     msg = "member ok"
+    role = "member"
     # 管理者UIDなら operation ok に差し替え
     if is_admin(user):
         msg = "operation ok"
+        role = "operation"
     payload = {
         "message": msg,
+        "role": role,
         "uid": user.get("uid"),
         "email": user.get("email"),
     }

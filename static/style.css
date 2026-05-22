@@ -27,6 +27,7 @@ body{
 .brand .badge{ width:28px; height:28px; border-radius:8px; background:linear-gradient(135deg,var(--accent),var(--accent-2)) }
 .nav-auth{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; justify-content:flex-end }
 .user-greeting{ font-weight:600; color:#1f2937 }
+.user-role-badge{ display:inline-flex; align-items:center; justify-content:center; padding:4px 10px; border-radius:999px; background:#fde68a; color:#92400e; font-size:.88rem; font-weight:700; border:1px solid #fbbf24; }
 .login{ display:inline-flex; align-items:center; gap:8px; padding:10px 14px; border-radius:999px;
         background:#111827; color:#fff; text-decoration:none; font-weight:700 }
 button.login{ border:none; cursor:pointer }        

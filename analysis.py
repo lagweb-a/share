@@ -14,7 +14,22 @@ import pandas as pd
 def download_events(url, token, outpath="events.csv"):
     headers = {"Authorization": f"Bearer {token}"} if token else {}
     r = requests.get(url, headers=headers, stream=True)
-    r.raise_for_status()
+    # if server returned an error page (HTML) we'll detect it and abort
+    try:
+        r.raise_for_status()
+    except Exception:
+        # print status and body to help debugging
+        body = r.text[:2000]
+        print(f"Request failed: {r.status_code} - {r.reason}\nResponse preview:\n{body}")
+        raise
+
+    content_type = r.headers.get('Content-Type', '')
+    if 'text/csv' not in content_type and 'application/csv' not in content_type and not url.lower().endswith('.csv'):
+        # Possibly an HTML error page; read small preview and abort
+        body = r.text[:2000]
+        print(f"Unexpected Content-Type: {content_type}\nResponse preview:\n{body}")
+        raise RuntimeError('Unexpected response (not CSV)')
+
     with open(outpath, "wb") as f:
         for chunk in r.iter_content(1024 * 8):
             if chunk:
