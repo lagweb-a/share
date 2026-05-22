@@ -181,7 +181,7 @@ function setGeoScopeByUI(){
   } else {
     geoScope = { level:null, key:null, prefKey:null, cityKey:null, center:null, radius:null, zoom:null, bbox:null };
   }
-  drawGeoScope().finally(()=> applyFilters());
+  drawGeoScope();
 }
 
 async function fetchGeoBoundary(prefKey, cityKey = null){
@@ -207,19 +207,38 @@ async function fetchGeoBoundary(prefKey, cityKey = null){
 
 async function drawGeoScope(){
   if (!map) return;
-  if (geoCircle){ geoCircle.remove(); geoCircle=null; }
-  if (geoBoundaryLayer){ geoBoundaryLayer.remove(); geoBoundaryLayer=null; }
 
-  let boundaryGeoJson = null;
-  if (geoScope.prefKey){
-    boundaryGeoJson = await fetchGeoBoundary(geoScope.prefKey, geoScope.cityKey || null);
-    if (!boundaryGeoJson && geoScope.cityKey) boundaryGeoJson = await fetchGeoBoundary(geoScope.prefKey, null);
+  if (geoCircle){
+    geoCircle.remove();
+    geoCircle = null;
   }
+
+  if (geoBoundaryLayer){
+    geoBoundaryLayer.remove();
+    geoBoundaryLayer = null;
+  }
+
+  const boundaryGeoJson = geoScope.prefKey
+    ? await fetchGeoBoundary(geoScope.prefKey, geoScope.cityKey)
+    : null;
 
   if (boundaryGeoJson){
     geoBoundaryLayer = L.geoJSON(boundaryGeoJson, {
-      style: { color:'#3b82f6', weight:2, dashArray:'6 6', fillColor:'#3b82f6', fillOpacity:.06 },
+      style: {
+        color:'#3b82f6',
+        weight:2,
+        dashArray:'6 6',
+        fillColor:'#3b82f6',
+        fillOpacity:.06
+      },
     }).addTo(map);
+
+    // ← ここ重要
+    if (geoScope.center && geoScope.zoom) {
+      map.setView(geoScope.center, geoScope.zoom);
+      return;
+    }
+
     const bounds = geoBoundaryLayer.getBounds();
     if (bounds.isValid()){
       map.fitBounds(bounds, { padding: [24,24] });
@@ -227,15 +246,21 @@ async function drawGeoScope(){
     }
   }
 
-  if (geoScope.bbox && Array.isArray(geoScope.bbox) && geoScope.bbox.length===4){
-    const [minLon,minLat,maxLon,maxLat] = geoScope.bbox;
-    const bounds = L.latLngBounds([ [minLat,minLon], [maxLat,maxLon] ]);
-    map.fitBounds(bounds, { padding: [24,24] });
+  if (geoScope.center && geoScope.radius){
+    geoCircle = L.circle(geoScope.center, {
+      radius: geoScope.radius,
+      color:'#3b82f6',
+      weight:2,
+      dashArray:'6 6',
+      fillColor:'#3b82f6',
+      fillOpacity:.06
+    }).addTo(map);
+
+    map.setView(geoScope.center, geoScope.zoom || 12);
   } else if (geoScope.center && geoScope.zoom){
     map.setView(geoScope.center, geoScope.zoom);
-  }
-  if (geoScope.center && geoScope.radius){
-    geoCircle = L.circle(geoScope.center, { radius:geoScope.radius, color:'#3b82f6', weight:2, dashArray:'6 6', fillColor:'#3b82f6', fillOpacity:.06 }).addTo(map);
+  } else {
+    map.setView(defaultCenter, defaultZoom);
   }
 }
 
@@ -248,9 +273,17 @@ document.getElementById('clearGeo')?.addEventListener('click', ()=>{
   if (geoBoundaryLayer){ geoBoundaryLayer.remove(); geoBoundaryLayer=null; }
   applyFilters();
 });
-regionSelect?.addEventListener('change', ()=>{ populatePrefs(regionSelect.value); setGeoScopeByUI(); });
-prefSelect?.addEventListener('change',  ()=>{ populateCities(regionSelect.value, prefSelect.value); setGeoScopeByUI(); });
-citySelect?.addEventListener('change',  ()=> setGeoScopeByUI());
+regionSelect?.addEventListener('change', ()=>{
+  populatePrefs(regionSelect.value);
+});
+
+prefSelect?.addEventListener('change', ()=>{
+  populateCities(regionSelect.value, prefSelect.value);
+});
+
+citySelect?.addEventListener('change', ()=>{
+  // 検索ボタンを押すまで何もしない
+});
 
 /* ===== 便利関数 ===== */
 const fmt = n => new Intl.NumberFormat('ja-JP').format(n);
@@ -532,13 +565,11 @@ document.getElementById('clearTags')?.addEventListener('click', ()=>{
   selectedTags.clear();
   const sel = document.getElementById('tagSelect');
   if (sel) sel.value = '';
-  applyFilters();
 });
 document.getElementById('tagSelect')?.addEventListener('change', (e)=>{
   const value = e.target.value;
   selectedTags.clear();
   if (value) selectedTags.add(value);
-  applyFilters();
 });
 const selectedTags = new Set();
 
@@ -940,12 +971,13 @@ window.addEventListener('firebase-auth-state', async (event)=>{
 
 document.getElementById('searchForm')?.addEventListener('submit', (e)=>{
   e.preventDefault();
+  setGeoScopeByUI();
   applyFilters();
+
   const qVal = document.getElementById('q')?.value?.trim();
   recordSearchQuery(qVal);
   if (qVal) postEvent('search', qVal);
 });
-document.getElementById('q')?.addEventListener('input', ()=> applyFilters());
 ['onlyFavs','onlyDiscount','boundsOnly'].forEach(id=>{
   const el=document.getElementById(id); el&&el.addEventListener('change', applyFilters);
 });
